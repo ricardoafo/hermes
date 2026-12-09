@@ -3,6 +3,7 @@
 **Date**: 2026-10-03
 **Status**: Accepted (merged in PR #367)
 **Deciders**: Maintainer
+**Superseded in part by**: [ADR-032](adr-032-no-language-model-in-hermes.md) (the model-run loops and the model half of the supervisor desk)
 **Supersedes**: two parts of [ADR-003 §08](adr-003-solution-architecture/08-llm-supervisor.md), and nothing else in it: (1) the "Sees" item "open positions with stop levels + current unrealized P&L", and the P&L half of `get_tax_status`, until v1 OOS certification (D-06); (2) the "Phased rollout" rule that no LLM layer runs in the runtime before Phase 3 (D-07). ADR-003 §08 is otherwise unchanged and still binds the supervisor.
 **Tracking issue**: #310
 

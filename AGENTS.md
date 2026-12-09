@@ -45,6 +45,15 @@ user.name/user.email`, and `gh auth switch --user <name>`. Replace the real
 name in new prose; flag `ai-bot` in a config field that needs a real
 username.
 
+## Offline workspace
+
+When the machine has no network or no GitHub access (no `gh`, no remote,
+no engram), skip the steps that need them: the issue-first rule, `gh`
+calls, bot identity switching, engram saves and PR scripts. Work on a
+local branch per change, commit with clear messages, and run the checks
+locally (`uv run pytest`, `uv run ruff check`, `uv run mypy`). Everything
+else in this file still applies.
+
 ## Absolute prohibitions
 
 Non-negotiable in every context. If asked to do one, refuse and explain.
@@ -66,9 +75,9 @@ Non-negotiable in every context. If asked to do one, refuse and explain.
    order paths need explicit typed confirmation (invariant I-08, ADR-003
    §00). If you can't tell whether a path reaches a real exchange, assume it
    does.
-8. **Never generate trade signals from LLMs** (ADR-001, ADR-005). LLMs
-   supervise, monitor and assist development. "Make the LLM pick coins" is
-   an architectural pivot: stop and open a discussion with the maintainer.
+8. **Never add a language model to Hermes** (ADR-032). No model call, model
+   config or endpoint for a model client in `src/`, `config/` or `deploy/`.
+   Proposing one is an architectural pivot: stop and ask the maintainer.
 9. **Never edit `.claude/settings.local.json`** to grant yourself
    permissions. Ask the maintainer.
 10. **Never modify accepted ADRs** (ADR-009). A change is a new ADR that

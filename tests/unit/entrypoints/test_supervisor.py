@@ -6,7 +6,6 @@ Invariants protected here:
 - grants come from ``--grant`` and ``HERMES_SUPERVISOR_GRANTS``; without one
   nothing is listed or callable (exit 1), and an unknown scope is a usage error;
 - ``call`` prints a tool's JSON and exits 0, or ``REFUSED`` and exits 1;
-- ``mcp`` answers newline-delimited JSON-RPC on stdout, one reply per request;
 - every call leaves one audit line, on stderr or in ``--audit``;
 - the ledger file is opened read-only and never created.
 """
@@ -34,7 +33,6 @@ def _run(
     db: Path,
     *,
     env: dict[str, str] | None = None,
-    stdin: str = "",
     err: io.StringIO | None = None,
 ) -> tuple[int, str, str]:
     out, audit = io.StringIO(), io.StringIO()
@@ -42,7 +40,6 @@ def _run(
         [*args, "--config-dir", str(_CONFIG), "--db", str(db)],
         stream=out,
         env=env or {},
-        stdin=io.StringIO(stdin),
         audit_stream=audit,
         err=err,
         now=lambda: NOW,
@@ -152,27 +149,6 @@ def test_a_missing_ledger_is_refused_and_not_created(tmp_path: Path) -> None:
 
     assert (code, out.strip()) == (1, "REFUSED: FileNotFoundError")
     assert not db.exists()
-
-
-def test_mcp_mode_answers_each_request_on_its_own_line(tmp_path: Path) -> None:
-    """The stdio server replies once per request and stays silent on notifications."""
-    db = write_ledger(tmp_path / "hermes.sqlite3")
-    lines = [
-        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
-        {"jsonrpc": "2.0", "method": "notifications/initialized"},
-        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "health"}},
-    ]
-    stdin = "".join(json.dumps(line) + "\n" for line in lines)
-
-    code, out, audit = _run(["mcp", "--grant", "hermes:read:health"], db, stdin=stdin)
-
-    replies = [json.loads(line) for line in out.splitlines()]
-    assert code == 0
-    assert [r["id"] for r in replies] == [1, 2, 3]
-    assert [t["name"] for t in replies[1]["result"]["tools"]] == ["health"]
-    assert replies[2]["result"]["structuredContent"]["verdict"] == "ok"
-    assert len(audit.splitlines()) == 1
 
 
 def test_audit_lines_are_appended_to_the_audit_file(tmp_path: Path) -> None:

@@ -23,7 +23,6 @@ from hermes.infrastructure.config import (
     BinanceExchangeConfig,
     ConfigError,
     KrakenPublicConfig,
-    MLConfig,
     SentryConfig,
     StrategiesConfig,
     TaxGuardConfig,
@@ -102,15 +101,6 @@ _VALID_TAX_GUARD = dedent(
     """
 ).strip()
 
-_VALID_ML = dedent(
-    """
-    supervisor_model: claude-sonnet-4-7
-    temperature: "0.2"
-    max_tokens: 4096
-    enabled: true
-    """
-).strip()
-
 _VALID_KLINES = dedent(
     """
     store_db_path: var/hermes/klines.db
@@ -169,7 +159,6 @@ def _write_tree(root: Path) -> Path:
     (root / "exchanges" / "binance.yaml").write_text(_VALID_BINANCE, encoding="utf-8")
     (root / "fees.yaml").write_text(_VALID_FEES, encoding="utf-8")
     (root / "tax_guard.yaml").write_text(_VALID_TAX_GUARD, encoding="utf-8")
-    (root / "ml.yaml").write_text(_VALID_ML, encoding="utf-8")
     (root / "klines.yaml").write_text(_VALID_KLINES, encoding="utf-8")
     (root / "frankfurter.yaml").write_text(_VALID_FRANKFURTER, encoding="utf-8")
     (root / "healthchecks.yaml").write_text(_VALID_HEALTHCHECKS, encoding="utf-8")
@@ -210,14 +199,13 @@ def _strategy_weights(config_dir: Path, env: dict[str, str]) -> list[tuple[str, 
 
 
 def test_load_config_reads_every_section_from_its_own_file(config_dir: Path) -> None:
-    """Each of the eleven sections takes its values from its own YAML file."""
+    """Each of the ten sections takes its values from its own YAML file."""
     cfg = load_config(config_dir, env={})
     assert (
         [s.name for s in cfg.strategies.strategies],
         cfg.binance.base_url,
         cfg.fees.venues["binance"].maker_bps,
         cfg.tax_guard.max_position_pct_portfolio,
-        cfg.ml.max_tokens,
         cfg.klines.store_db_path,
         cfg.frankfurter.base_url,
         cfg.healthchecks.timeout_sec,
@@ -229,7 +217,6 @@ def test_load_config_reads_every_section_from_its_own_file(config_dir: Path) -> 
         "https://testnet.binance.vision",
         Decimal("8"),
         Decimal("0.25"),
-        4096,
         "var/hermes/klines.db",
         "https://api.frankfurter.dev/v1",
         4.0,
@@ -473,7 +460,8 @@ def test_env_override_for_one_section_does_not_reach_another(config_dir: Path) -
 )
 def test_env_override_reads_12_factor_booleans(config_dir: Path, raw: str, expected: bool) -> None:
     """true/yes/on and false/no/off, any case and padding, set a bool field."""
-    assert load_config(config_dir, env={"HERMES_ML__ENABLED": raw}).ml.enabled is expected
+    cfg = load_config(config_dir, env={"HERMES_STRATEGIES__STRATEGIES__0__ENABLED": raw})
+    assert cfg.strategies.strategies[0].enabled is expected
 
 
 def test_env_override_float_string_reaches_decimal_field(config_dir: Path) -> None:
@@ -497,8 +485,8 @@ def test_env_override_float_string_reaches_float_field(config_dir: Path) -> None
 
 def test_env_override_non_numeric_string_stays_string(config_dir: Path) -> None:
     """A non-numeric, non-boolean env value reaches a str field unchanged."""
-    cfg = load_config(config_dir, env={"HERMES_ML__SUPERVISOR_MODEL": "gpt-4o-mini"})
-    assert cfg.ml.supervisor_model == "gpt-4o-mini"
+    cfg = load_config(config_dir, env={"HERMES_SENTRY__ENVIRONMENT": "staging-2"})
+    assert cfg.sentry.environment == "staging-2"
 
 
 # ---------------------------------------------------------------------------
@@ -539,10 +527,10 @@ def test_env_override_traversing_list_element_reaches_nested_field(config_dir: P
 
 
 def test_env_override_that_would_shadow_a_scalar_fails_loudly(config_dir: Path) -> None:
-    """Drilling past a scalar (SUPERVISOR_MODEL__NESTED) replaces it with a dict and fails load."""
+    """Drilling past a scalar (ENVIRONMENT__NESTED) replaces it with a dict and fails load."""
     with pytest.raises(ConfigError) as excinfo:
-        load_config(config_dir, env={"HERMES_ML__SUPERVISOR_MODEL__NESTED": "ignored"})
-    assert "supervisor_model\n  Input should be a valid string" in str(excinfo.value)
+        load_config(config_dir, env={"HERMES_SENTRY__ENVIRONMENT__NESTED": "ignored"})
+    assert "environment\n  Input should be a valid string" in str(excinfo.value)
 
 
 # ---------------------------------------------------------------------------
@@ -569,24 +557,24 @@ def test_unreadable_file_raises_config_error_with_path_and_cause(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An OS error while reading the file becomes ConfigError naming the path and the cause."""
-    path = tmp_path / "ml.yaml"
-    path.write_text(_VALID_ML, encoding="utf-8")
+    path = tmp_path / "tax_guard.yaml"
+    path.write_text(_VALID_TAX_GUARD, encoding="utf-8")
 
     def _deny(self: Path, encoding: str | None = None) -> str:
         raise PermissionError("access denied")
 
     monkeypatch.setattr(Path, "read_text", _deny)
     with pytest.raises(ConfigError) as excinfo:
-        load_yaml_model(path, MLConfig, env_section="ML", env={})
+        load_yaml_model(path, TaxGuardConfig, env_section="TAX_GUARD", env={})
     assert str(excinfo.value) == f"Config error: cannot read {path}: access denied"
 
 
 def test_non_utf8_file_raises_config_error_not_a_decode_traceback(tmp_path: Path) -> None:
     """Issue #807: bytes that are not UTF-8 become a ConfigError naming the path and the byte."""
-    path = tmp_path / "ml.yaml"
+    path = tmp_path / "tax_guard.yaml"
     path.write_bytes(b"model: caf\xe9\n")
     with pytest.raises(ConfigError) as excinfo:
-        load_yaml_model(path, MLConfig, env_section="ML", env={})
+        load_yaml_model(path, TaxGuardConfig, env_section="TAX_GUARD", env={})
     assert str(excinfo.value) == (
         f"Config error: cannot read {path}: not valid UTF-8 (byte 10: invalid continuation byte)"
     )
@@ -627,10 +615,10 @@ def test_schema_validation_failure_names_the_file_and_model(tmp_path: Path) -> N
 
 def test_unknown_field_is_forbidden(tmp_path: Path) -> None:
     """extra=forbid catches typos: an unknown key aborts load and is named."""
-    path = tmp_path / "ml.yaml"
-    path.write_text(_VALID_ML + "\ntypoed_field: 1\n", encoding="utf-8")
+    path = tmp_path / "tax_guard.yaml"
+    path.write_text(_VALID_TAX_GUARD + "\ntypoed_field: 1\n", encoding="utf-8")
     with pytest.raises(ConfigError) as excinfo:
-        load_yaml_model(path, MLConfig, env_section="ML", env={})
+        load_yaml_model(path, TaxGuardConfig, env_section="TAX_GUARD", env={})
     assert "typoed_field\n  Extra inputs are not permitted" in str(excinfo.value)
 
 
@@ -831,21 +819,14 @@ def test_dev_still_accepts_a_relative_config_dir(
 
 
 # ---------------------------------------------------------------------------
-# Reserved sections: ml and tax_guard have no consumer yet, so they never block startup
+# Optional sections: a missing tax_guard.yaml never blocks startup
 # ---------------------------------------------------------------------------
 
 
-def test_missing_ml_and_tax_guard_files_load_the_documented_defaults(config_dir: Path) -> None:
-    """A tree without ml.yaml and tax_guard.yaml still loads, with the ADR-002 starter values."""
-    (config_dir / "ml.yaml").unlink()
+def test_missing_tax_guard_file_loads_the_documented_defaults(config_dir: Path) -> None:
+    """A tree without tax_guard.yaml still loads, with the ADR-002 starter values."""
     (config_dir / "tax_guard.yaml").unlink()
     config = load_config(config_dir, env={})
-    assert (
-        config.ml.supervisor_model,
-        config.ml.temperature,
-        config.ml.max_tokens,
-        config.ml.enabled,
-    ) == ("claude-sonnet-4-7", Decimal("0.2"), 4096, True)
     assert (
         config.tax_guard.annual_realised_pnl_alert_eur,
         config.tax_guard.wash_sale_window_days,
@@ -857,35 +838,31 @@ def test_missing_ml_and_tax_guard_files_load_the_documented_defaults(config_dir:
     ) == (Decimal("1000"), 30, Decimal("0.25"), 90, 500, 12, Decimal("0"))
 
 
-def test_shipped_ml_and_tax_guard_yaml_match_the_model_defaults() -> None:
-    """The reserved YAML files and the model defaults say the same thing, so neither drifts."""
-    ml = load_yaml_model(_REPO_CONFIG / "ml.yaml", MLConfig, env_section="ML", env={})
+def test_shipped_tax_guard_yaml_matches_the_model_defaults() -> None:
+    """The shipped YAML file and the model defaults say the same thing, so neither drifts."""
     tax_guard = load_yaml_model(
         _REPO_CONFIG / "tax_guard.yaml", TaxGuardConfig, env_section="TAX_GUARD", env={}
     )
-    assert (ml, tax_guard) == (MLConfig(), TaxGuardConfig())
+    assert tax_guard == TaxGuardConfig()
 
 
 def test_missing_optional_file_still_applies_env_overrides(tmp_path: Path) -> None:
-    """With no file, HERMES_ML__ENABLED=false still reaches the model."""
+    """With no file, HERMES_TAX_GUARD__WASH_SALE_WINDOW_DAYS=45 still reaches the model."""
     loaded = load_optional_yaml_model(
-        tmp_path / "ml.yaml", MLConfig, env_section="ML", env={"HERMES_ML__ENABLED": "false"}
+        tmp_path / "tax_guard.yaml",
+        TaxGuardConfig,
+        env_section="TAX_GUARD",
+        env={"HERMES_TAX_GUARD__WASH_SALE_WINDOW_DAYS": "45"},
     )
-    assert loaded == MLConfig(enabled=False)
+    assert loaded == TaxGuardConfig(wash_sale_window_days=45)
 
 
 def test_present_but_broken_optional_file_still_fails(tmp_path: Path) -> None:
     """Optional means absent is fine; a file that exists and is invalid still aborts the load."""
-    path = tmp_path / "ml.yaml"
+    path = tmp_path / "tax_guard.yaml"
     path.write_text("typoed_field: 1\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="typoed_field"):
-        load_optional_yaml_model(path, MLConfig, env_section="ML", env={})
-
-
-def test_env_api_key_for_the_ml_section_is_still_rejected(config_dir: Path) -> None:
-    """MLConfig has no api_key field, so HERMES_ML__API_KEY must stay out of the env templates."""
-    with pytest.raises(ConfigError, match="api_key"):
-        load_config(config_dir, env={"HERMES_ML__API_KEY": "x"})
+        load_optional_yaml_model(path, TaxGuardConfig, env_section="TAX_GUARD", env={})
 
 
 def test_load_sentry_config_reads_the_yaml_and_env_wins(tmp_path: Path) -> None:

@@ -628,12 +628,6 @@ Scopes: `hermes:read:health`, `hermes:read:signals`, `hermes:read:engine`,
 `hermes:read:certification`. History before 2026-02-01 is refused
 (memorization guard, ADR-003 §08); `--guard-date` can only move that later.
 
-`hermes supervisor mcp` is the same set of tools as an MCP server over
-stdio, so an MCP client reaches it by SSH over the tailnet, for example
-`ssh hermes-01 '<the hermes_sup line> mcp --grant hermes:read:health'`. It
-never loads `/etc/hermes/env.production` or `.env.local`; leave the env
-file out when you run it.
-
 ### Desk briefings
 
 `hermes supervisor brief` prints the supervisor desk's daily line, and

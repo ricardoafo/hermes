@@ -1,0 +1,1 @@
+- Removed the `hermes supervisor mcp` server and the unused `config/ml.yaml` model settings; Hermes has no language model component (ADR-032). `hermes supervisor list|call|brief` are unchanged.

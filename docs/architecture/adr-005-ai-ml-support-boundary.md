@@ -1,9 +1,10 @@
 # ADR-005: AI/ML support boundary — ML supports the deterministic engine, monitors our behavior, and assists development; it never generates trade decisions
 
 **Date**: 2026-08-20
-**Status**: Accepted
+**Status**: Superseded by ADR-032
 **Accepted**: 2026-08-21
 **Deciders**: Maintainer
+**Superseded by**: [ADR-032](adr-032-no-language-model-in-hermes.md) (no language model in Hermes)
 **Supersedes**: —
 
 ## Context

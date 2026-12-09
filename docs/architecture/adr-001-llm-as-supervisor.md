@@ -1,9 +1,10 @@
 # ADR-001: The LLM supervises; it does not trade
 
 **Date**: 2026-08-20
-**Status**: Accepted
+**Status**: Superseded by ADR-032
 **Accepted**: 2026-08-21
 **Deciders**: Maintainer
+**Superseded by**: [ADR-032](adr-032-no-language-model-in-hermes.md) (no language model in Hermes)
 **Supersedes**: the initial design, in which Claude placed orders through MCP and hooks constrained it
 
 ## Context
