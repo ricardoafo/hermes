@@ -5,8 +5,6 @@ Three modes over the same tools and the same deny-by-default grants:
 - ``hermes supervisor list`` prints the granted tools;
 - ``hermes supervisor call TOOL [--since ISO]`` prints one tool's JSON, for
   routines and the supervisor desk (#365);
-- ``hermes supervisor mcp`` is the ``hermes-mcp`` server: MCP over stdio,
-  which a client reaches by SSH over the private network (ADR-012 D-07);
 - ``hermes supervisor brief [--weekly]`` prints the desk's daily line or
   weekly brief, built by code from the same tools and checked by the output
   gate (#365). When the full brief fails the gate, the digest of states and
@@ -39,7 +37,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, TextIO
 
-import hermes
 from hermes.adapters.brief_archive import JsonlBriefArchive
 from hermes.adapters.certification.json_store import JsonCertificationStore
 from hermes.adapters.journal.jsonl_store import JsonlDecisionJournal
@@ -48,7 +45,6 @@ from hermes.application.console.read_model import ViewNotAvailableError
 from hermes.application.console.views import ConsoleBrief
 from hermes.application.status import UnitState
 from hermes.application.supervisor.briefing import SOURCES, BriefKind, gather, publishable
-from hermes.application.supervisor.mcp import McpServer
 from hermes.application.supervisor.tools import (
     MEMORIZATION_GUARD,
     AuditRecord,
@@ -78,11 +74,11 @@ _AUDIT_LOG: Final = logging.getLogger("hermes.supervisor.audit")
 
 GRANTS_ENV_VAR: Final = "HERMES_SUPERVISOR_GRANTS"
 _USAGE: Final = (
-    "Usage: hermes supervisor list|mcp [OPTIONS]\n"
+    "Usage: hermes supervisor list [OPTIONS]\n"
     "       hermes supervisor call TOOL [--since ISO] [OPTIONS]\n"
     "       hermes supervisor brief [--weekly] [--keep] [OPTIONS]\n"
     "\n"
-    "Read-only, outcome-blind supervisor tools; `mcp` serves them over stdio.\n"
+    "Read-only, outcome-blind supervisor tools.\n"
     "Options: --grant SCOPE (repeatable; or HERMES_SUPERVISOR_GRANTS), --config-dir DIR,\n"
     "         --db PATH, --journal FILE, --store-dir DIR, --guard-date YYYY-MM-DD,\n"
     "         --audit FILE, --briefs FILE (where `brief --keep` keeps the brief)\n"
@@ -95,7 +91,6 @@ def main(
     *,
     stream: TextIO,
     env: Mapping[str, str] | None = None,
-    stdin: TextIO | None = None,
     audit_stream: TextIO | None = None,
     now: Callable[[], datetime] | None = None,
     unit_state: Callable[[], UnitState] | None = None,
@@ -105,9 +100,8 @@ def main(
 
     Args:
         argv: Residual argv after the ``supervisor`` token.
-        stream: Output stream; the protocol stream in ``mcp`` mode.
+        stream: Output stream.
         env: Environment snapshot for the grants; defaults to empty.
-        stdin: Protocol input in ``mcp`` mode; defaults to ``sys.stdin``.
         audit_stream: Where audit lines go without ``--audit``; defaults to
             ``sys.stderr``.
         now: Wall clock; injected by tests.
@@ -148,14 +142,13 @@ def main(
         except ValueError as exc:
             err.write(f"ERROR: {exc}\n")
             return 2
-        return _run_mode(dispatcher, args, stream, stdin, diagnostics=diagnostics, clock=clock)
+        return _run_mode(dispatcher, args, stream, diagnostics=diagnostics, clock=clock)
 
 
 def _run_mode(
     dispatcher: ToolDispatcher,
     args: argparse.Namespace,
     stream: TextIO,
-    stdin: TextIO | None,
     *,
     diagnostics: TextIO,
     clock: Callable[[], datetime],
@@ -167,14 +160,12 @@ def _run_mode(
             f"{tool.name:<14} {tool.scope:<28} {tool.summary}\n" for tool in dispatcher.available()
         )
         return 0
-    if args.mode == "mcp":
-        return _serve(McpServer(dispatcher, version=hermes.__version__), stdin, stream)
     return _call(dispatcher, args, stream)
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="hermes supervisor", add_help=False)
-    parser.add_argument("mode", nargs="?", choices=("list", "call", "mcp", "brief"))
+    parser.add_argument("mode", nargs="?", choices=("list", "call", "brief"))
     parser.add_argument("tool", nargs="?")
     parser.add_argument("--since", default=None)
     parser.add_argument("--weekly", action="store_true")
@@ -321,15 +312,6 @@ def _replaced_by(kept: ConsoleBrief, today: ConsoleBrief) -> bool:
         kept.kind == today.kind
         and kept.as_of.astimezone(UTC).date() == today.as_of.astimezone(UTC).date()
     )
-
-
-def _serve(server: McpServer, stdin: TextIO | None, stream: TextIO) -> int:
-    for line in stdin or sys.stdin:
-        reply = server.handle_line(line)
-        if reply is not None:
-            stream.write(json.dumps(reply, separators=(",", ":")) + "\n")
-            stream.flush()
-    return 0
 
 
 def desk_briefs(

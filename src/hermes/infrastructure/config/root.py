@@ -25,7 +25,6 @@ from hermes.infrastructure.config.models import (
     KlinesConfig,
     KrakenPublicConfig,
     MarketDataConfig,
-    MLConfig,
     SentryConfig,
     StrategiesConfig,
     TaxGuardConfig,
@@ -82,9 +81,6 @@ class HermesConfig(BaseModel):
         tax_guard: LOPDGDD + tax thresholds. Serve reads the
             recharacterization guard's window and ceilings; the file is
             optional and the section has defaults.
-        ml: LLM supervisor configuration (never trade-signal source per
-            ADR-001 + ADR-005). Reserved: no code reads it yet, so the file
-            is optional and the section has defaults.
         klines: Historical-klines fetcher + storage configuration
             (issue #28 foundation).
         frankfurter: FX-rate provider configuration — the
@@ -124,7 +120,6 @@ class HermesConfig(BaseModel):
     healthchecks: HealthchecksConfig = HealthchecksConfig()
     sentry: SentryConfig = SentryConfig()
     tax_guard: TaxGuardConfig = TaxGuardConfig()
-    ml: MLConfig = MLConfig()
     kraken_public: KrakenPublicConfig = KrakenPublicConfig()
     market_data: MarketDataConfig = MarketDataConfig()
 

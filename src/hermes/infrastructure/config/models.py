@@ -6,7 +6,6 @@ One class per YAML file — matches the layout under ``config/``:
 - ``config/exchanges/binance.yaml`` → :class:`BinanceExchangeConfig`
 - ``config/fees.yaml``            → :class:`FeesConfig`
 - ``config/tax_guard.yaml``       → :class:`TaxGuardConfig`
-- ``config/ml.yaml`               → :class:`MLConfig`
 
 Every class:
 
@@ -49,7 +48,6 @@ __all__ = [
     "HealthchecksConfig",
     "KlinesConfig",
     "KrakenPublicConfig",
-    "MLConfig",
     "MarketDataConfig",
     "PositionSizingConfig",
     "SentryConfig",
@@ -613,30 +611,3 @@ class TaxGuardConfig(BaseModel):
     trade_count_90d_max: int = Field(default=500, ge=1)
     distinct_assets_90d_max: int = Field(default=12, ge=1)
     fee_income_90d_max_eur: Decimal = Field(default=Decimal("0"), ge=Decimal("0"))
-
-
-class MLConfig(BaseModel):
-    """Root of ``config/ml.yaml`` — ML/LLM subsystem configuration.
-
-    Reserved: the supervisor is not built yet, so no running code reads
-    these values. The file is optional and every field has a default.
-
-    LLMs supervise and monitor per ADR-001 + ADR-005; they never emit trade
-    signals. This config carries knobs for the supervisor role only.
-
-    Attributes:
-        supervisor_model: Model identifier (e.g. ``"claude-sonnet-4-7"``)
-            used for the run-time supervisor summariser.
-        temperature: Sampling temperature for the supervisor. Low by default
-            because supervision favours consistency over creativity.
-        max_tokens: Hard cap on supervisor response length.
-        enabled: Kill-switch — if ``False`` the supervisor is bypassed and
-            hermes runs unsupervised (dev / offline replay only).
-    """
-
-    model_config = _MODEL_CONFIG
-
-    supervisor_model: str = Field(default="claude-sonnet-4-7", min_length=1)
-    temperature: Decimal = Field(default=Decimal("0.2"), ge=Decimal("0"), le=Decimal("2"))
-    max_tokens: int = Field(default=4096, ge=1, le=200_000)
-    enabled: bool = True

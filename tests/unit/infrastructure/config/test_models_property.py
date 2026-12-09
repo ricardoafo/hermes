@@ -31,7 +31,6 @@ from hermes.infrastructure.config import (
     BinanceExchangeConfig,
     KrakenPublicConfig,
     MarketDataConfig,
-    MLConfig,
     SentryConfig,
     StrategiesConfig,
     TaxGuardConfig,
@@ -157,43 +156,6 @@ def test_binance_rejects_non_https_base_url(scheme: str, host: str) -> None:
         },
         BinanceExchangeConfig,
         "base_url",
-    )
-
-
-# ---------------------------------------------------------------------------
-# MLConfig — supervisor bounds
-# ---------------------------------------------------------------------------
-
-
-@_SETTINGS
-@given(temp=st.decimals(min_value=Decimal("2.01"), max_value=Decimal("100"), allow_nan=False))
-def test_ml_rejects_temperature_above_two(temp: Decimal) -> None:
-    """Temperature must be <= 2; larger sampling temps are outside model range."""
-    _assert_field_in_validation_error(
-        {
-            "supervisor_model": "claude",
-            "temperature": str(temp),
-            "max_tokens": 100,
-            "enabled": True,
-        },
-        MLConfig,
-        "temperature",
-    )
-
-
-@_SETTINGS
-@given(tokens=st.integers(max_value=0))
-def test_ml_rejects_non_positive_max_tokens(tokens: int) -> None:
-    """max_tokens must be >= 1; zero/negative values fail validation."""
-    _assert_field_in_validation_error(
-        {
-            "supervisor_model": "claude",
-            "temperature": "0.2",
-            "max_tokens": tokens,
-            "enabled": True,
-        },
-        MLConfig,
-        "max_tokens",
     )
 
 
@@ -378,12 +340,6 @@ _TAX_GUARD: dict[str, Any] = {
     "distinct_assets_90d_max": 12,
     "fee_income_90d_max_eur": "0",
 }
-_ML: dict[str, Any] = {
-    "supervisor_model": "claude",
-    "temperature": "0.2",
-    "max_tokens": 100,
-    "enabled": True,
-}
 # Slow retry must stay >= retry, so the slow-retry floor is probed with a tiny retry.
 _FAST_RETRY: dict[str, Any] = {"retry_interval_seconds": 0.001}
 
@@ -427,9 +383,6 @@ _AT_LIMIT: list[tuple[type[Any], dict[str, Any], str, Any]] = [
     (TaxGuardConfig, _TAX_GUARD, "recharacterization_window_days", 365),
     (TaxGuardConfig, _TAX_GUARD, "trade_count_90d_max", 1),
     (TaxGuardConfig, _TAX_GUARD, "distinct_assets_90d_max", 1),
-    (MLConfig, _ML, "max_tokens", 1),
-    (MLConfig, _ML, "max_tokens", 200_000),
-    (MLConfig, _ML, "supervisor_model", "m"),
 ]
 
 # (model, valid base, field, value one step past the limit, the exact pydantic message)
@@ -569,8 +522,6 @@ _PAST_LIMIT: list[tuple[type[Any], dict[str, Any], str, Any, str]] = [
         0,
         "Input should be greater than or equal to 1",
     ),
-    (MLConfig, _ML, "max_tokens", 200_001, "Input should be less than or equal to 200000"),
-    (MLConfig, _ML, "supervisor_model", "", "String should have at least 1 character"),
 ]
 
 

@@ -60,7 +60,6 @@ from hermes.infrastructure.config.models import (
     KlinesConfig,
     KrakenPublicConfig,
     MarketDataConfig,
-    MLConfig,
     SentryConfig,
     StrategiesConfig,
     TaxGuardConfig,
@@ -483,12 +482,6 @@ def load_config(
         env_section="TAX_GUARD",
         env=env_snapshot,
     )
-    ml = load_optional_yaml_model(
-        base / "ml.yaml",
-        MLConfig,
-        env_section="ML",
-        env=env_snapshot,
-    )
     klines = load_yaml_model(
         base / "klines.yaml",
         KlinesConfig,
@@ -530,7 +523,6 @@ def load_config(
             binance=binance,
             fees=fees,
             tax_guard=tax_guard,
-            ml=ml,
             klines=klines,
             frankfurter=frankfurter,
             healthchecks=healthchecks,
