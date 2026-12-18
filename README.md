@@ -20,7 +20,7 @@ Versions stay at `0.y.z` until real capital is involved
 ([ADR-027](docs/architecture/adr-027-zero-major-versions-until-real-capital.md)).
 Nothing here is financial advice.
 
-![The read-only console on demo data: portfolio, positions, market checks and activity](docs/images/console-demo.svg)
+![The read-only console on demo data, moving through its tabs: home, signals, positions, tax, lab and shadow test](docs/images/console-demo.gif)
 
 ## What it does
 
