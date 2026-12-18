@@ -80,7 +80,9 @@ permissions:
   contents: read
 
 env:
-  VPS_HOST: hermes-01
+  # The box's name in logs and messages. The SSH target itself is the
+  # VPS_SSH_HOST secret; DEPLOY_HOST_NAME names the same box.
+  VPS_HOST: ${{ vars.DEPLOY_HOST_NAME || 'hermes-01' }}
   # The commit every job builds, tests and ships. Under workflow_run,
   # GITHUB_SHA is main's tip when CD starts, which may be a newer merge
   # whose CI has not passed; head_sha is the commit CI validated.
@@ -217,8 +219,8 @@ jobs:
                   --release "$RELEASE_SHA" --repo "$REPO" --format "$format" --version "$VERSION" > "notes/$format.txt" \
                   || ! grep -q '[^[:space:]]' "notes/$format.txt"; then
                   echo "::warning::release notes ($format) failed or came out empty; shipping a placeholder"
-                  printf 'hermes %s is live on hermes-01. Release notes could not be built; commits: %s\n' \
-                      "${RELEASE_SHA::12}" "https://github.com/$REPO/commits/$RELEASE_SHA" > "notes/$format.txt"
+                  printf 'hermes %s is live on %s. Release notes could not be built; commits: %s\n' \
+                      "${RELEASE_SHA::12}" "$VPS_HOST" "https://github.com/$REPO/commits/$RELEASE_SHA" > "notes/$format.txt"
               fi
           done
           cat notes/markdown.txt
@@ -488,9 +490,12 @@ jobs:
           VPS_SSH_USER: ${{ secrets.VPS_SSH_USER }}
         run: |
           set -euo pipefail
-          echo "::error::Smoke tests failed; rolling hermes-01 back to the previous release."
+          echo "::error::Smoke tests failed; rolling $VPS_HOST back to the previous release."
+          # A non-root deploy user goes through its sudoers rule, as the install does.
+          as_root=""
+          if [ "$VPS_SSH_USER" != root ]; then as_root="sudo -n"; fi
           ssh -i ~/.ssh/vps_id -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 \
-              "$VPS_SSH_USER@$VPS_SSH_HOST" /opt/hermes/bin/rollback.sh
+              "$VPS_SSH_USER@$VPS_SSH_HOST" $as_root /opt/hermes/bin/rollback.sh
 
       # A GitHub release per good deploy, tagged deploy-<sha12> on the commit
       # that shipped, with the notes as its body (#626). The tag is how the
@@ -583,7 +588,7 @@ jobs:
       - name: Fail when the version was not tagged
         if: inputs.dry_run != true && steps.tag.outcome == 'failure'
         run: |
-          echo "::error::the release is live on hermes-01 but its version tag was not created; the Code Owner creates it on this commit before the next merge, or the next push reuses the number"
+          echo "::error::the release is live on $VPS_HOST but its version tag was not created; the Code Owner creates it on this commit before the next merge, or the next push reuses the number"
           exit 1
 
       - name: Dry-run notice

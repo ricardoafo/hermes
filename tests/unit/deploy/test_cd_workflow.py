@@ -195,6 +195,27 @@ def test_failed_smoke_rolls_back_only_after_a_smoke_failure() -> None:
     assert "/opt/hermes/bin/rollback.sh" in step["run"]
 
 
+def test_failed_smoke_rollback_goes_through_sudo_for_a_non_root_user() -> None:
+    """A non-root deploy account can roll back: the sudoers rule allows exactly rollback.sh.
+
+    Without `sudo -n`, rollback.sh runs as the deploy account and cannot
+    flip `current` or restart the unit, so a bad release stays live.
+    """
+    step = next(
+        step
+        for step in _steps("deploy")
+        if step.get("name") == "Roll back after a failed smoke run"
+    )
+
+    assert 'if [ "$VPS_SSH_USER" != root ]; then as_root="sudo -n"; fi' in step["run"]
+    assert "$as_root /opt/hermes/bin/rollback.sh" in step["run"]
+
+
+def test_deploy_host_name_is_a_setting_with_the_old_default() -> None:
+    """The box the logs and messages name comes from a repo variable, so it can move."""
+    assert _workflow()["env"]["VPS_HOST"] == "${{ vars.DEPLOY_HOST_NAME || 'hermes-01' }}"
+
+
 def _setup_uv_versions(job: str) -> list[str]:
     """Return the `astral-sh/setup-uv` versions used in one job."""
     return [

@@ -91,6 +91,11 @@ unset HERMES_RUNNER_REGISTRATION_PAT RUNNER_TOKEN
 # ────────────────────────────────────────────────────────────────
 # Register + run
 # ────────────────────────────────────────────────────────────────
+# An ephemeral registration ends with its one job, but `restart:
+# unless-stopped` keeps the container's own filesystem, so the old
+# .runner file would make config.sh refuse ("already configured") and
+# the container would restart forever. --replace takes the name back.
+rm -f .runner .credentials .credentials_rsaparams
 echo "Registering runner ${RUNNER_NAME} with labels: ${RUNNER_LABELS}"
 ./config.sh \
     --url "${REPO_URL}" \
