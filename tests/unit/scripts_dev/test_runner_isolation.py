@@ -89,3 +89,16 @@ def test_the_entrypoint_drops_the_pat_and_old_ssh_keys_before_the_runner_starts(
     assert unset < run
     assert "HERMES_RUNNER_REGISTRATION_PAT" not in text[unset + 60 :]
     assert text.index("rm -rf /home/runner/.ssh") < run
+
+
+def test_entrypoint_drops_a_stale_registration_before_registering() -> None:
+    """A restarted ephemeral runner registers again instead of looping on "already configured".
+
+    The container's filesystem survives `restart: unless-stopped`, so the
+    .runner file from the finished job is still there; config.sh refuses
+    to run over it. The entrypoint must remove it before config.sh.
+    """
+    text = (_RUNNER_DIR / "entrypoint.sh").read_text(encoding="utf-8")
+
+    removal = text.index("rm -f .runner .credentials .credentials_rsaparams")
+    assert removal < text.index("./config.sh")
